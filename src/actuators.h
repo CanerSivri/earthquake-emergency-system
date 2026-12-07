@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 namespace actuators {
@@ -18,9 +19,16 @@ namespace actuators {
 // buzzer off. Call first thing in setup().
 void begin();
 
-// true = both lines supplied (relays energized), false = both cut off.
+// true = all lines supplied (relays energized), false = all cut off.
+// The lines are listed in supply_lines.h.
 void setLinesSupplied(bool supplied);
 bool linesSupplied();
+
+// True if the relay input of line `index` (in SUPPLY_LINES) is really at the
+// "cut off" level. Reads the pin back: in OUTPUT mode the ESP32 keeps the
+// pin's input enabled, so this measures the actual pin level, not just the
+// value we wrote. (The relay contact itself has no feedback wire.)
+bool isLineCut(size_t index);
 
 void setGreen(bool on);
 void setYellow(bool on);

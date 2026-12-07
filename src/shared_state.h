@@ -54,7 +54,8 @@ struct IntervalStats {
 
 enum class EventType : uint8_t {
   Startup,  // first calibration finished, system armed
-  Alarm,    // earthquake detected, lines cut
+  Alarm,    // earthquake detected, lines being cut
+  LineCut,  // one supply line's relay confirmed in the "cut off" state
   Reset,    // manual reset done, recalibrated, lines restored
 };
 
@@ -62,6 +63,7 @@ struct Event {
   EventType type;
   uint32_t uptimeMs;  // millis() when it happened (converted to clock time later)
   float peakG;        // for Alarm: peak horizontal acceleration
+  uint8_t line = 0;   // for LineCut: index into SUPPLY_LINES
 };
 
 const char* eventName(EventType type);

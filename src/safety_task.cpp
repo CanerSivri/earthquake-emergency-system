@@ -25,6 +25,7 @@
 #include "pins.h"
 #include "sensor.h"
 #include "shared_state.h"
+#include "supply_lines.h"
 
 namespace {
 
@@ -41,15 +42,38 @@ Snapshot snap;
 bool firstCalibration = true;  // first one sends Startup, later ones Reset
 int sensorErrors = 0;
 uint32_t lastSensorRetryMs = 0;
+// Which lines have been confirmed as cut (and notified) in the current alarm
+bool lineCutReported[SUPPLY_LINE_COUNT] = {};
 
 void enterAlarm(uint32_t nowMs) {
-  actuators::setLinesSupplied(false);  // the cutoff: electricity + water
+  actuators::setLinesSupplied(false);  // the cutoff: every line in SUPPLY_LINES
   actuators::setAlarmSound(true);
   snap.state = SystemState::Alarm;
   snap.alarmUptimeMs = nowMs;
   snap.alarmPeakG = detector.peakG();
   shared::postEvent({EventType::Alarm, nowMs, snap.alarmPeakG});
   Serial.printf("[safety] ALARM: peak %.3f g\n", snap.alarmPeakG);
+  for (bool& reported : lineCutReported) {
+    reported = false;
+  }
+}
+
+// While in ALARM: for every line whose relay pin is confirmed at the "cut off"
+// level, queue one LineCut notification (once per line per alarm). Runs in
+// the same loop iteration as enterAlarm(), so the line messages follow the
+// earthquake message in the queue. A line that is not confirmed yet is
+// checked again in the next iteration (10 ms later).
+void reportCutLines(uint32_t nowMs) {
+  for (size_t i = 0; i < SUPPLY_LINE_COUNT; i++) {
+    if (!lineCutReported[i] && actuators::isLineCut(i)) {
+      lineCutReported[i] = true;
+      Event e{EventType::LineCut, nowMs, 0.0f};
+      e.line = static_cast<uint8_t>(i);
+      shared::postEvent(e);
+      Serial.printf("[safety] %s line cut off (relay channel %d)\n",
+                    SUPPLY_LINES[i].name, SUPPLY_LINES[i].relayChannel);
+    }
+  }
 }
 
 void finishCalibration(uint32_t nowMs) {
@@ -163,6 +187,9 @@ void safetyTask(void*) {
   for (;;) {
     const uint32_t nowMs = millis();
     readSensor(nowMs);
+    if (snap.state == SystemState::Alarm) {
+      reportCutLines(nowMs);
+    }
     handleButton(nowMs);
     updateLeds(nowMs);
     actuators::updateBuzzer(nowMs);

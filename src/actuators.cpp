@@ -6,6 +6,7 @@
 
 #include "config.h"
 #include "pins.h"
+#include "supply_lines.h"
 
 namespace actuators {
 
@@ -32,8 +33,9 @@ void initOutput(int pin, uint8_t level) {
 }  // namespace
 
 void begin() {
-  initOutput(PIN_RELAY_ELECTRICITY, relayLevel(false));
-  initOutput(PIN_RELAY_WATER, relayLevel(false));
+  for (const SupplyLine& line : SUPPLY_LINES) {
+    initOutput(line.pin, relayLevel(false));  // released = cut off
+  }
   initOutput(PIN_LED_GREEN, LOW);
   initOutput(PIN_LED_YELLOW, LOW);
   initOutput(PIN_LED_RED, LOW);
@@ -42,12 +44,20 @@ void begin() {
 }
 
 void setLinesSupplied(bool on) {
-  digitalWrite(PIN_RELAY_ELECTRICITY, relayLevel(on));
-  digitalWrite(PIN_RELAY_WATER, relayLevel(on));
+  for (const SupplyLine& line : SUPPLY_LINES) {
+    digitalWrite(line.pin, relayLevel(on));
+  }
   supplied = on;
 }
 
 bool linesSupplied() { return supplied; }
+
+bool isLineCut(size_t index) {
+  if (index >= SUPPLY_LINE_COUNT) {
+    return false;
+  }
+  return digitalRead(SUPPLY_LINES[index].pin) == relayLevel(false);
+}
 
 void setGreen(bool on) { digitalWrite(PIN_LED_GREEN, on ? HIGH : LOW); }
 void setYellow(bool on) { digitalWrite(PIN_LED_YELLOW, on ? HIGH : LOW); }

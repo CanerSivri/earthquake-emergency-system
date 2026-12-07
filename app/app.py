@@ -43,6 +43,8 @@ def describe(topic: str, payload: str) -> str:
                 f"lines={'ON' if data.get('lines_on') else 'CUT'}")
     if kind == "event":
         extra = f" peak={data['peak_g']:.3f}g" if "peak_g" in data else ""
+        if "line" in data:
+            extra += f" {data['line']} (relay channel {data.get('channel', '?')})"
         return f"{kind:9s} >>> {str(data.get('type', '?')).upper()}{extra}"
     return f"{kind:9s} {payload}"
 

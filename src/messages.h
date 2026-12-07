@@ -11,7 +11,7 @@
 
 namespace messages {
 
-// Telegram text for an event (startup / alarm / reset)
+// Telegram text for an event (startup / alarm / line cut / reset)
 void eventText(const Event& e, char* buffer, size_t size);
 
 // Telegram text answering /status

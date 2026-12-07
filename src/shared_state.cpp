@@ -21,6 +21,7 @@ const char* eventName(EventType type) {
   switch (type) {
     case EventType::Startup: return "startup";
     case EventType::Alarm: return "alarm";
+    case EventType::LineCut: return "line_cut";
     case EventType::Reset: return "reset";
   }
   return "?";
@@ -41,7 +42,7 @@ float maxRatio = 0;
 double sumSquaresH = 0;
 uint32_t sampleCount = 0;
 
-constexpr int QUEUE_LENGTH = 10;
+constexpr int QUEUE_LENGTH = 16;  // room for several alarms with all line messages
 QueueHandle_t telegramEvents = nullptr;
 QueueHandle_t mqttEvents = nullptr;
 
@@ -101,7 +102,7 @@ IntervalStats takeStats() {
 
 void postEvent(const Event& e) {
   // Timeout 0: if a queue is full the event is lost, but the safety task
-  // never waits. With 10 slots this only happens after a very long outage.
+  // never waits. With 16 slots this only happens after a very long outage.
   xQueueSend(telegramEvents, &e, 0);
   xQueueSend(mqttEvents, &e, 0);
 }

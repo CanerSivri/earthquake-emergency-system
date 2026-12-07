@@ -5,34 +5,61 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
+#include "supply_lines.h"
 #include "time_sync.h"
 
 namespace messages {
 
+namespace {
+// "Electricity, Water": the names of all lines in SUPPLY_LINES
+void lineNames(char* buffer, size_t size) {
+  size_t used = 0;
+  buffer[0] = '\0';
+  for (size_t i = 0; i < SUPPLY_LINE_COUNT && used < size; i++) {
+    used += snprintf(buffer + used, size - used, "%s%s", i ? ", " : "",
+                     SUPPLY_LINES[i].name);
+  }
+}
+}  // namespace
+
 void eventText(const Event& e, char* buffer, size_t size) {
   char when[40];
   time_sync::format(e.uptimeMs, when, sizeof(when));
+  char names[96];
+  lineNames(names, sizeof(names));
 
   switch (e.type) {
     case EventType::Startup:
       snprintf(buffer, size,
                "Earthquake detector started.\nTime: %s\n"
-               "Calibration done, electricity and water lines are ON.",
-               when);
+               "Calibration done. Lines ON: %s.",
+               when, names);
       break;
     case EventType::Alarm:
       snprintf(buffer, size,
                "EARTHQUAKE DETECTED!\nTime: %s\n"
                "Peak horizontal acceleration: %.3f g\n"
-               "Lines cut off: ELECTRICITY and WATER.\n"
+               "Cutting off: %s. A confirmation follows for each line.\n"
                "Press the reset button on the device to restore.",
-               when, e.peakG);
+               when, e.peakG, names);
       break;
+    case EventType::LineCut: {
+      if (e.line >= SUPPLY_LINE_COUNT) {
+        snprintf(buffer, size, "Unknown line cut off.");
+        break;
+      }
+      const SupplyLine& line = SUPPLY_LINES[e.line];
+      snprintf(buffer, size,
+               "%s line cut off: the %s (relay channel %d) has been switched "
+               "off for safety. It stays off until the system is reset manually.",
+               line.name, line.relayLabel, line.relayChannel);
+      break;
+    }
     case EventType::Reset:
       snprintf(buffer, size,
                "System reset by button.\nTime: %s\n"
-               "Recalibrated, electricity and water lines are ON again.",
-               when);
+               "Recalibrated. Lines ON again: %s.",
+               when, names);
       break;
   }
 }
@@ -60,6 +87,10 @@ void eventJson(const Event& e, char* buffer, size_t size) {
   }
   if (e.type == EventType::Alarm) {
     doc["peak_g"] = e.peakG;
+    doc["lines"] = "cut";
+  } else if (e.type == EventType::LineCut && e.line < SUPPLY_LINE_COUNT) {
+    doc["line"] = SUPPLY_LINES[e.line].name;
+    doc["channel"] = SUPPLY_LINES[e.line].relayChannel;
     doc["lines"] = "cut";
   } else {
     doc["lines"] = "on";
