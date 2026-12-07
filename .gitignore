@@ -1,0 +1,31 @@
+# --- Secrets (never commit) ---
+include/secrets.h
+app/.env
+.env
+
+# --- PlatformIO build output and editor files ---
+.pio/
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- Application data (SQLite / CSV recordings) ---
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+app/data/
+
+# --- macOS ---
+.DS_Store
+
+# --- Local AI assistant files (not part of the submission) ---
+CLAUDE.md
+.claude/

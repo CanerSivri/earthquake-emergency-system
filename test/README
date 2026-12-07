@@ -1,0 +1,6 @@
+Unit tests (Unity framework), run on the Mac with:
+
+    pio test -e native
+
+Only hardware-independent code (for example the detection algorithm) is tested
+here; the tests are ignored by the esp32dev environment.

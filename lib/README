@@ -1,0 +1,4 @@
+Project-specific libraries go here, one folder per library
+(for example lib/detection/ with its .h and .cpp files).
+PlatformIO compiles them automatically and they can also be used by the
+native unit tests in test/.
