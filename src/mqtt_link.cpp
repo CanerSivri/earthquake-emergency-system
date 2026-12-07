@@ -68,9 +68,9 @@ void begin() {
   client.setKeepAlive(15);    // broker detects a dead device after ~1.5x this
   client.setSocketTimeout(5);
 
-  // Unique client ID from the chip's MAC address, e.g. "quake-a1b2c3"
+  // Unique client ID from the chip's MAC address, e.g. "quake-dev-a1b2c3"
   const uint64_t mac = ESP.getEfuseMac();
-  snprintf(clientId, sizeof(clientId), "quake-%06lx",
+  snprintf(clientId, sizeof(clientId), "quake-dev-%06lx",
            static_cast<unsigned long>((mac >> 24) & 0xFFFFFF));
 }
 

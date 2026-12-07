@@ -17,9 +17,10 @@
 #define TELEGRAM_BOT_TOKEN "123456789:replace-with-your-bot-token"
 #define TELEGRAM_CHAT_ID   "123456789"
 
-// MQTT broker (HiveMQ Cloud cluster URL, TLS port 8883)
-// Use the credentials you created in the HiveMQ Cloud console, never a default login.
-#define MQTT_HOST          "xxxxxxxxxxxxxxxx.s1.eu.hivemq.cloud"
+// MQTT broker (EMQX Cloud Serverless deployment address, TLS only on port 8883)
+// Use the device's own user from the EMQX console (Access Control >
+// Authentication), never a default login.
+#define MQTT_HOST          "xxxxxxxxxx.ala.eu-central-1.emqxsl.com"
 #define MQTT_PORT          8883
 #define MQTT_USERNAME      "your-device-username"
 #define MQTT_PASSWORD      "your-device-password"

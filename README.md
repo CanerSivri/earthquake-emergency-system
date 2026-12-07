@@ -11,7 +11,7 @@ rule and acts automatically.
 ## Pipeline
 
 ```
-MPU6050 -> ESP32 (detection + cutoff) -> MQTT over TLS (HiveMQ Cloud) -> app/ (SQLite + rule) -> action
+MPU6050 -> ESP32 (detection + cutoff) -> MQTT over TLS (EMQX Cloud Serverless) -> app/ (SQLite + rule) -> action
                                       \-> Telegram (HTTPS)
 ```
 

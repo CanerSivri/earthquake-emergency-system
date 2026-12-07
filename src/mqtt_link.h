@@ -1,13 +1,16 @@
-// mqtt_link.h - MQTT over TLS to HiveMQ Cloud (port 8883).
+// mqtt_link.h - MQTT over TLS to EMQX Cloud Serverless (port 8883).
 //
 // - TLS: WiFiClientSecure checks the broker certificate against the
-//   Let's Encrypt root CAs in certs.h, so the connection is encrypted and we
-//   know we talk to the real broker.
+//   EMQX root CA in certs.h (DigiCert Global Root G2), so the connection is
+//   encrypted and we know we talk to the real broker.
 // - Login with our own username/password from secrets.h.
 // - Last Will: when connecting we tell the broker "if I disappear, publish
 //   'offline' on <prefix>/status". After connecting we publish 'online'
 //   ourselves. Both are retained, so the application always knows whether
 //   the device is online - even if the device loses power.
+// - Client ID "quake-dev-<chip id>": unique per device and different from
+//   the application's "quake-app-..." (a broker disconnects an older client
+//   when a new one connects with the same ID).
 // - Subscribes to <prefix>/cmd for commands from our application.
 //
 // Only used by the network task. A (re)connection attempt can take a few
