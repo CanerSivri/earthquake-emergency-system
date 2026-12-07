@@ -48,6 +48,7 @@ struct IntervalStats {
   float peakH = 0;  // largest horizontal magnitude (g)
   float rmsH = 0;   // root mean square of the horizontal magnitude (g)
   float peakZ = 0;  // largest |Z| (g)
+  float maxRatio = 0;  // highest STA/LTA ratio
   uint32_t samples = 0;
 };
 
@@ -72,7 +73,7 @@ void begin();
 
 // --- written by the safety task ---
 void writeSnapshot(const Snapshot& s);
-void addSample(float horizontalG, float verticalG);
+void addSample(float horizontalG, float verticalG, float ratio);
 void postEvent(const Event& e);  // never blocks
 
 // --- read by the network task / display ---

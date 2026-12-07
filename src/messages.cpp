@@ -81,7 +81,8 @@ void telemetryJson(const Snapshot& s, const IntervalStats& stats, int rssi,
   doc["peak_z"] = stats.peakZ;
   doc["sta"] = s.sta;
   doc["lta"] = s.lta;
-  doc["ratio"] = s.ratio;
+  doc["ratio"] = s.ratio;         // at the moment of publishing
+  doc["ratio_max"] = stats.maxRatio;  // highest during the interval
   doc["lines_on"] = s.linesSupplied;
   doc["sensor_ok"] = s.sensorOk;
   doc["warm"] = s.warmedUp;

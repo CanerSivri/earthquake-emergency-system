@@ -84,7 +84,7 @@ void handleSample(const Vec3& raw, uint32_t nowMs) {
   const Vec3 a = calibrator.apply(raw);  // gravity and bias removed
   const float h = horizontalMagnitude(a.x, a.y);
   const QuakeState quake = detector.update(h);
-  shared::addSample(h, a.z);
+  shared::addSample(h, a.z, detector.ratio());
 
   snap.horizontalG = h;
   snap.verticalG = a.z;

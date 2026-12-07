@@ -37,6 +37,7 @@ Snapshot snapshot;
 // Running sums for the current telemetry interval
 float peakH = 0;
 float peakZ = 0;
+float maxRatio = 0;
 double sumSquaresH = 0;
 uint32_t sampleCount = 0;
 
@@ -68,11 +69,12 @@ Snapshot readSnapshot() {
   return copy;
 }
 
-void addSample(float h, float z) {
+void addSample(float h, float z, float ratio) {
   const float absZ = std::fabs(z);
   portENTER_CRITICAL(&lock);
   if (h > peakH) peakH = h;
   if (absZ > peakZ) peakZ = absZ;
+  if (ratio > maxRatio) maxRatio = ratio;
   sumSquaresH += static_cast<double>(h) * h;
   sampleCount++;
   portEXIT_CRITICAL(&lock);
@@ -83,10 +85,12 @@ IntervalStats takeStats() {
   portENTER_CRITICAL(&lock);
   stats.peakH = peakH;
   stats.peakZ = peakZ;
+  stats.maxRatio = maxRatio;
   stats.samples = sampleCount;
   const double sum = sumSquaresH;
   peakH = 0;
   peakZ = 0;
+  maxRatio = 0;
   sumSquaresH = 0;
   sampleCount = 0;
   portEXIT_CRITICAL(&lock);

@@ -1,0 +1,3 @@
+# Python 3.9+ packages for the server-side application
+paho-mqtt>=2.1,<3      # MQTT client (subscribe/publish over TLS)
+python-dotenv>=1.0,<2  # reads settings and secrets from app/.env
