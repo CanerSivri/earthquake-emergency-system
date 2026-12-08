@@ -82,19 +82,98 @@ Other scripts (run from `app/`):
    "SERVER WARNING"). At most once per 5 minutes.
 2. *Device offline*: Last Will `offline` received or no telemetry for 30 s →
    Telegram alert (and a second one when the device is back online).
+3. *Sensor lost*: the latest telemetry reports `sensor_ok: false` (the MPU6050
+   does not answer) → one Telegram alert per lost period (at most one per 60 s
+   if the sensor flickers), and one "Sensor back" message when it recovers.
 
 ### MQTT topics
 
 | Topic | Direction | Content |
 |-------|-----------|---------|
 | `<prefix>/telemetry` | device → app | 1 Hz JSON: state, peak/RMS horizontal acceleration, peak Z, STA, LTA, ratio, ratio_max, lines_on, rssi |
-| `<prefix>/event` | device → app | `startup`, `alarm` (with `peak_g`), `reset` |
+| `<prefix>/event` | device → app | `startup`, `alarm` (with `peak_g`), `line_cut` (one per line), `reset` |
 | `<prefix>/status` | device → app | `online` / `offline` (retained, Last Will) |
 | `<prefix>/cmd` | app → device | `{"cmd": "server_warning"}` |
 
 ## Detection algorithm
 
-_TODO: calibration, STA/LTA and the sustained-trigger rule._
+The detector is plain C++ in `lib/detection/` (no Arduino code), so it is unit
+tested on the computer (`pio test -e native`, 10 tests). On the ESP32 it runs in
+the safety task at 100 Hz and never waits for Wi-Fi, MQTT or Telegram.
+
+### Calibration
+
+At startup (and after every reset) the device must lie still for 2 s. The mean
+of each axis over these 200 samples is the offset: gravity on Z plus any small
+tilt of the module. It is subtracted from every later sample. If any axis
+varies by more than 0.02 g (standard deviation) the device was moved, and the
+calibration starts again. While calibrating, the lines stay cut.
+
+### Signal and averages
+
+The detection signal is the horizontal acceleration after calibration,
+`h = sqrt(ax² + ay²)`. Z (vertical, where gravity sits) is published as extra
+information but is not used as the trigger: the device detects lateral shaking.
+
+- **STA** (short-term average) ≈ the last **0.5 s** of `h`: how strong the
+  shaking is right now.
+- **LTA** (long-term average) ≈ the last **10 s** of `h`: the normal background
+  vibration at this place.
+
+Both are exponential moving averages (`avg += (h - avg) / N`), so no sample
+buffer is needed. The first 10 s after a calibration are a warm-up without
+decisions.
+
+### Trigger conditions
+
+An earthquake is declared only when **all** of these hold **without a break for
+2 s**:
+
+| # | Condition | Value | Why |
+|---|-----------|-------|-----|
+| 1 | STA / LTA | ≥ **3** | Shaking is much stronger than the usual background |
+| 2 | STA | ≥ **0.05 g** | Strong in absolute terms: small changes in a quiet room do not count |
+| 3 | Shake fraction | ≥ **50 %** of the last **1 s** of samples had `h` ≥ 0.05 g | Earthquakes shake continuously; knocks and footsteps are short hits with gaps |
+| 4 | Duration | conditions 1-3 held for **2 s** | A single spike can never trigger |
+
+While conditions 1-3 hold but not yet for 2 s, the state is WARNING. Any break
+starts the 2 s over.
+
+**LTA freeze rule:** while the detector is in WARNING (or ALARM), the LTA is
+frozen, so the earthquake itself does not raise the "background" level and hide
+its own trigger. In NORMAL the LTA always follows the signal. Freezing it
+whenever the ratio was ≥ 3 (the first version) locked the ratio at ~3.7 on the
+real board after the module settled at a slightly different tilt; the unit test
+`test_small_lasting_offset_does_not_lock_ratio` covers this case.
+
+### Test results on the hardware
+
+Measured on 2026-12-08 with the module taped to the breadboard, on a desk with
+a monitor fan, keyboard and mouse. Values from the 1 Hz telemetry (`peak_h` and
+`ratio_max` are the highest values within each second).
+
+| Test | peak_h | Highest STA | ratio_max | Result |
+|------|--------|-------------|-----------|--------|
+| Resting (45 min soak) | ~0.009 g (max 0.076 g) | 0.0037 g average | ~1.0 average | no trigger |
+| Single tap on the table | 0.062 g | 0.011 g | 2.90 | no trigger |
+| Hard knock (door-slam style) | 0.169 g | ≈ 0.018 g | 3.65 | no trigger (below 0.05 g) |
+| Walking around the desk, 20 s | 0.054 g | 0.010 g | 2.52 | no trigger |
+| Sustained shake, 5 s | 0.431 g | 0.208 g | 17.35 | **ALARM after ~3 s** |
+
+The amplitude floor was raised from 0.03 g to 0.05 g after the first round:
+with 0.03 g the hard knock (STA ≈ 0.033 g, ratio 8.3) passed conditions 1 and 2
+for a moment and only the 2 s duration stopped it. With 0.05 g a knock fails two
+independent checks, and a real shake (STA 0.14-0.21 g) still has a margin of
+3-4×.
+
+### Alarm and reset
+
+On ALARM the device cuts both lines (relays released, blue LEDs off), turns on
+the red LED and the buzzer, and queues the Telegram messages (earthquake +
+one per cut line) and MQTT events. The alarm is **latched**: it stays even when
+the shaking stops. Only the manual reset button leaves it. The device then
+recalibrates (the sensor may have shifted during the quake), and only after a
+successful calibration it restores the lines and sends a `reset` event.
 
 ## Security
 
