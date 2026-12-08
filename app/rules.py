@@ -2,10 +2,16 @@
 
 Rule 1 "repeated_shaking"
     At least RULE_WARN_COUNT telemetry messages within the last RULE_WINDOW_S
-    seconds had a STA/LTA ratio >= RULE_WARN_RATIO (defaults: 3 messages in
-    60 s with ratio >= 2.5). The device alarm needs the ratio >= 3 for 2 s
-    without a break; this rule catches repeated shorter tremors that the
-    device alone ignores. Fires at most once per RULE_COOLDOWN_S (5 min).
+    seconds had a STA/LTA ratio >= RULE_WARN_RATIO and a STA >= RULE_MIN_STA_G
+    (defaults: 3 messages in 60 s with ratio >= 2.5 and STA >= 0.02 g). The
+    device alarm needs the ratio >= 3 for 2 s without a break; this rule
+    catches repeated shorter tremors that the device alone ignores. Fires at
+    most once per RULE_COOLDOWN_S (5 min).
+    Why the STA condition: in a quiet room a small bump against the desk
+    already gives a high ratio (seen in the soak test: ratio 3.7 with STA
+    0.004-0.012 g), so the ratio alone fired the rule. The STA is a snapshot
+    at the time of the message, so very short hits between messages do not
+    count; repeated tremors strong enough to matter last longer than that.
 
 Rule 2 "device_offline" / "device_online"
     The device is offline when its Last Will "offline" arrived on the status
@@ -52,7 +58,8 @@ def check_rules(store: Storage, cfg: Config, now: float) -> list[Finding]:
 
 
 def _repeated_shaking(store: Storage, cfg: Config, now: float) -> Finding | None:
-    count = store.count_high_ratio(since=now - cfg.window_s, min_ratio=cfg.warn_ratio)
+    count = store.count_high_ratio(since=now - cfg.window_s, min_ratio=cfg.warn_ratio,
+                                   min_sta=cfg.min_sta_g)
     if count < cfg.warn_count:
         return None
     last = store.last_action_time("repeated_shaking")
@@ -60,8 +67,9 @@ def _repeated_shaking(store: Storage, cfg: Config, now: float) -> Finding | None
         return None  # already warned recently
     return Finding(
         rule="repeated_shaking",
-        message=(f"Repeated shaking: STA/LTA >= {cfg.warn_ratio} in {count} "
-                 f"readings within the last {cfg.window_s} s. Possible foreshocks."),
+        message=(f"Repeated shaking: STA/LTA >= {cfg.warn_ratio} and STA >= "
+                 f"{cfg.min_sta_g} g in {count} readings within the last "
+                 f"{cfg.window_s} s. Possible foreshocks."),
         send_command=True,
     )
 

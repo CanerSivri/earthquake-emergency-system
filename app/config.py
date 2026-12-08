@@ -45,6 +45,8 @@ class Config:
     offline_after_s: int
     # Rule 3: sensor lost; at most one "lost" message per sensor_cooldown_s
     sensor_cooldown_s: int = 60
+    # Rule 1: a reading counts only if its STA (g) also reached min_sta_g
+    min_sta_g: float = 0.02
 
     # Topic names, identical to src/config.h on the device
     @property
@@ -96,4 +98,5 @@ def load_config() -> Config:
         cooldown_s=int(os.getenv("RULE_COOLDOWN_S", "300")),
         offline_after_s=int(os.getenv("RULE_OFFLINE_AFTER_S", "30")),
         sensor_cooldown_s=int(os.getenv("RULE_SENSOR_COOLDOWN_S", "60")),
+        min_sta_g=float(os.getenv("RULE_MIN_STA_G", "0.02")),
     )

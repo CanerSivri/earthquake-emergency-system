@@ -88,11 +88,13 @@ class Storage:
 
     # ---- queries used by the rules ----
 
-    def count_high_ratio(self, since: float, min_ratio: float) -> int:
-        """Telemetry messages since `since` whose STA/LTA reached min_ratio."""
+    def count_high_ratio(self, since: float, min_ratio: float, min_sta: float) -> int:
+        """Telemetry messages since `since` whose STA/LTA reached min_ratio
+        and whose STA (g) reached min_sta."""
         row = self.db.execute(
-            "SELECT COUNT(*) FROM telemetry WHERE received_at >= ? AND ratio_max >= ?",
-            (since, min_ratio),
+            "SELECT COUNT(*) FROM telemetry "
+            "WHERE received_at >= ? AND ratio_max >= ? AND sta >= ?",
+            (since, min_ratio, min_sta),
         ).fetchone()
         return row[0]
 

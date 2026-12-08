@@ -17,7 +17,7 @@ CFG = Config(
     mqtt_host="unused", mqtt_port=8883, mqtt_username="u", mqtt_password="p",
     topic_prefix=PREFIX, telegram_token="t", telegram_chat_id="1",
     db_path=Path("unused"), warn_ratio=2.5, warn_count=3, window_s=60,
-    cooldown_s=300, offline_after_s=30,
+    cooldown_s=300, offline_after_s=30, min_sta_g=0.02,
 )
 T0 = 1_800_000_000.0  # fixed "now" so the tests do not depend on the clock
 
@@ -31,8 +31,11 @@ class RuleTests(unittest.TestCase):
         self.store.db.close()
         self.tmp.cleanup()
 
-    def telemetry(self, at: float, ratio_max: float) -> None:
-        payload = json.dumps({"state": "NORMAL", "ratio": 1.0, "ratio_max": ratio_max})
+    def telemetry(self, at: float, ratio_max: float, sta: float = 0.05) -> None:
+        """One telemetry message. The default STA (0.05 g) is a tremor strong
+        enough for rule 1; pass a smaller value for desk bumps."""
+        payload = json.dumps({"state": "NORMAL", "ratio": 1.0, "ratio_max": ratio_max,
+                              "sta": sta})
         self.store.store_message(f"{PREFIX}/telemetry", payload, at)
 
     def telemetry_sensor(self, at: float, sensor_ok: bool) -> None:
@@ -72,6 +75,24 @@ class RuleTests(unittest.TestCase):
         for i in (0, 40, 80):
             self.telemetry(T0 + i, 3.0)
         self.assertEqual(self.rules_at(T0 + 80), [])
+
+    def test_desk_bumps_from_soak_do_not_fire(self):
+        # Real values from the soak test, 2026-12-08 19:32-19:33: high ratio,
+        # but tiny STA (a bump against the desk). The old rule fired here.
+        for i in range(60):
+            self.telemetry(T0 + i, 1.0, sta=0.0036)
+        self.telemetry(T0 + 10, 2.79, sta=0.0115)  # 19:32:38
+        self.telemetry(T0 + 12, 3.67, sta=0.0043)  # 19:32:40
+        self.telemetry(T0 + 59, 2.80, sta=0.0052)  # 19:33:31
+        self.assertEqual(self.rules_at(T0 + 59), [])
+
+    def test_real_shake_fires(self):
+        # Real values from the 5 s shake test, 2026-12-08 19:57:21-29
+        shake = [(11.68, 0.1426), (16.48, 0.2082), (17.35, 0.1651),
+                 (12.87, 0.1515), (12.08, 0.1203), (10.18, 0.0334)]
+        for i, (ratio_max, sta) in enumerate(shake):
+            self.telemetry(T0 + i, ratio_max, sta=sta)
+        self.assertEqual(self.rules_at(T0 + 6), ["repeated_shaking"])
 
     def test_silence_fires_offline_then_online(self):
         self.telemetry(T0, 1.0)
