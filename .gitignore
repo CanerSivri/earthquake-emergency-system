@@ -27,8 +27,10 @@ app/data/
 .DS_Store
 
 # --- Local AI assistant files (not part of the submission) ---
-CLAUDE.md
 .claude/
 
 # Course documents (never committed)
 *.pdf
+
+# PowerPoint lock files
+~$*
