@@ -20,9 +20,8 @@ between them (A's right rail). That middle rail lies under the ESP32 and is
   A outer rails      BREADBOARD A                    BREADBOARD B       B outer rails
   (3V3 / GND)    a b c d e | f g h i j  [middle]  a b c d e | f g h i j  (5V / GND)
                                          [ rail ]
-  rows 1-44:     OLED, button              unused   MPU6050 (tomorrow),
-                                                    line LEDs, buzzer,
-                                                    status LEDs
+  rows 1-44:     OLED, button,             unused   line LEDs, buzzer,
+                 MPU6050 (rows 30-37)               status LEDs
   rows 45-63:              free free . ●  ┌─ESP32─┐ ▒ ▒ ▒ ● free
                                      3V3..5V    GND..CLK
                                      (col j)    (col d)
@@ -48,10 +47,10 @@ between them (A's right rail). That middle rail lies under the ESP32 and is
 | --- | --------------------------- | ----------------------------------- |
 | 45  | **3V3** → 3V3 rail   | **GND** → B GND rail         |
 | 46  | EN                          | 23                                  |
-| 47  | VP (36)                     | **22** MPU6050 SCL (tomorrow) |
+| 47  | VP (36)                     | **22** MPU6050 SCL            |
 | 48  | VN (39)                     | TX                                  |
 | 49  | 34                          | RX                                  |
-| 50  | 35                          | **21** MPU6050 SDA (tomorrow) |
+| 50  | 35                          | **21** MPU6050 SDA            |
 | 51  | **32** reset button   | GND (unused)                        |
 | 52  | **33** OLED SDA       | **19** buzzer transistor      |
 | 53  | **25** OLED SCL       | **18** red LED                |
@@ -190,31 +189,49 @@ the gap; the LED sits on the f-j side with its cathode in the GND rail.
 | S2 | **yellow** | `B-e55` (GPIO 17) → `B-a39` | `B-e39` → `B-f39` | `B-j39` | B GND rail beside row 39 |
 | S3 | **green**  | `B-e56` (GPIO 16) → `B-a42` | `B-e42` → `B-f42` | `B-j42` | B GND rail beside row 42 |
 
-### 8. MPU6050 (tomorrow, after soldering) - breadboard B, rows 2-9
+### 8. MPU6050 (GY-521 style, 0x68) - breadboard A, rows 30-37
 
-Header pins in **column a, rows 2-9**, module lying flat with the chip side up,
-the board pointing **left** (over the unused middle rail), so holes b-e stay free.
-**Power it from 3V3 only: B's + rail is 5 V and must not be used here.**
+Header pins in **column a, rows 30-37**, module lying flat with the chip side
+up (Z axis up), its body pointing **left** over A's outer rails, so holes b-e
+of rows 30-37 stay free. The rail holes under the module body cannot be used.
+(It did not fit at `B-a2..a9`: no free holes for the wires there.)
 
-| #  | MPU6050 pin        | Header hole           | Wire from     | Wire to                   |
-| -- | ------------------ | --------------------- | ------------- | ------------------------- |
-| M1 | VCC                | `B-a2`              | `B-e2`      | `A-g45` (ESP32 3V3 row) |
-| M2 | GND                | `B-a3`              | `B-e3`      | B GND rail                |
-| M3 | SCL                | `B-a4`              | `B-e4`      | `B-e47` (GPIO 22)       |
-| M4 | SDA                | `B-a5`              | `B-e5`      | `B-e50` (GPIO 21)       |
-| -  | XDA, XCL, AD0, INT | `B-a6` ... `B-a9` | not connected |                           |
+In this orientation the pins run in reverse of the printed order: **VCC in
+row 37** down to INT in row 30. Always follow the labels printed on the module.
+**Power it from 3V3 only** (A's + rail is 3V3; B's + rail is 5 V and must not
+be used here).
 
-Check the printed pin order on the module first; if it differs, keep the same
-idea (one pin per row, wires on the e side).
+| #  | MPU6050 pin        | Header hole             | Wire from     | Wire to                     |
+| -- | ------------------ | ----------------------- | ------------- | --------------------------- |
+| M1 | VCC                | `A-a37`               | `A-e37`     | **A 3V3 rail**, near row 37 |
+| M2 | GND                | `A-a36`               | `A-e36`     | A GND rail, near row 36     |
+| M3 | SCL                | `A-a35`               | `A-e35`     | `B-e47` (GPIO 22)         |
+| M4 | SDA                | `A-a34`               | `A-e34`     | `B-e50` (GPIO 21)         |
+| -  | XDA, XCL, AD0, INT | `A-a33` ... `A-a30` | not connected | (AD0 open = address 0x68)   |
+
+Row 51 on B is an ESP32 GND pin, right next to GPIO 21 (row 50): an SDA wire
+one row off pulls SDA to GND and the chip is not found. The `l` key of the
+hardware test shows this as `MPU SDA (GPIO 21): LOW`.
+
+If A's rails are split in the middle (around row 31-32), rows 36-37 are on the
+same half as the ESP32's 3V3 (row 45) and GND (row 58) wires, so no bridge is
+needed for the MPU6050.
+
+Check with the hardware test (`pio run -e hwtest -t upload`, then
+`pio device monitor`): `s` must list `0x68` on Wire, `m` prints WHO_AM_I and
+the raw acceleration. Our module is a clone: WHO_AM_I = `0x70` (a genuine
+MPU6050 answers `0x68`); it works the same. Lying still, Z up: X and Y near
+0 g, Z near +1.00 g (first reading 2026-12-08: X +0.126, Y -0.012, Z +1.006 g;
+the X offset is removed by the startup calibration).
 
 ### Hole usage at the ESP32 (to check nothing is doubled)
 
 | Row | Breadboard A (f-i)                       | Breadboard B (e)         |
 | --- | ---------------------------------------- | ------------------------ |
-| 45  | f: P1 3V3 rail, g: M1 MPU VCC (tomorrow) | e: P4 GND rail           |
-| 47  |                                          | e: M3 MPU SCL (tomorrow) |
-| 50  |                                          | e: M4 MPU SDA (tomorrow) |
-| 51  | h: B1 button                             | (GND, unused)            |
+| 45  | f: P1 3V3 rail                           | e: P4 GND rail           |
+| 47  |                                          | e: M3 MPU SCL            |
+| 50  |                                          | e: M4 MPU SDA            |
+| 51  | h: B1 button                             | (GND, unused: keep free) |
 | 52  | g: O1 OLED SDA                           | e: Z1 buzzer             |
 | 53  | g: O2 OLED SCL                           | e: S1 red LED            |
 | 54  | h: R3 relay IN1                          |                          |
@@ -245,7 +262,7 @@ Relay board HW-383:
 
 Rest of the circuit:
 
-- [ ] 6. OLED `VCC` on the **3V3** rail (A's outer +), not 5 V
+- [ ] 6. OLED `VCC` and MPU6050 `VCC` on the **3V3** rail (A's outer +), not 5 V
 - [ ] 7. A 220 Ω resistor in series with **every** LED (green, yellow, red,
   ELECTRICITY, WATER VALVE)
 - [ ] 8. Buzzer switched through the 2N2222A (E-B-C in `B-g26/27/28`: emitter to
