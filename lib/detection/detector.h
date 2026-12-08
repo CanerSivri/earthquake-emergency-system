@@ -67,7 +67,6 @@ class QuakeDetector {
   float sta() const { return sta_; }
   float lta() const { return lta_; }
   float ratio() const { return ratio_; }
-  float shakeFraction() const { return shakeFraction_; }
 
   // Largest h seen since the current Warning/Alarm episode started (g).
   float peakG() const { return peakG_; }

@@ -4,7 +4,6 @@
 
 #include <ArduinoJson.h>
 #include <PubSubClient.h>
-#include <WiFi.h>
 #include <WiFiClientSecure.h>
 
 #include "certs.h"
