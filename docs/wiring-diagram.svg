@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Helvetica, Arial, sans-serif">
+  <!-- Block-level wiring diagram of the earthquake detector (for the slides).
+       Exact breadboard holes: docs/wiring.md. Pin numbers: include/pins.h. -->
+  <defs>
+    <marker id="dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7">
+      <circle cx="5" cy="5" r="4" fill="#1a202c"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#ffffff"/>
+  <text x="800" y="48" text-anchor="middle" font-size="32" font-weight="bold" fill="#1a202c">Earthquake detector: wiring (block level)</text>
+  <text x="800" y="80" text-anchor="middle" font-size="18" fill="#4a5568">Power from USB only. All GND connected together. No GPIO ever sees more than 3.3 V.</text>
+
+  <!-- Power domains -->
+  <rect x="20" y="100" width="620" height="880" rx="18" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="3" stroke-dasharray="12 8"/>
+  <text x="40" y="136" font-size="24" font-weight="bold" fill="#2b6cb0">3.3 V domain</text>
+  <text x="40" y="162" font-size="17" fill="#2b6cb0">from the ESP32 3V3 pin</text>
+
+  <rect x="960" y="100" width="620" height="880" rx="18" fill="#fdf0e6" stroke="#c05621" stroke-width="3" stroke-dasharray="12 8"/>
+  <text x="1560" y="136" text-anchor="end" font-size="24" font-weight="bold" fill="#c05621">5 V domain</text>
+  <text x="1560" y="162" text-anchor="end" font-size="17" fill="#c05621">from the ESP32 5V pin (USB)</text>
+
+  <!-- ESP32 -->
+  <rect x="680" y="190" width="240" height="560" rx="14" fill="#2d3748" stroke="#1a202c" stroke-width="3"/>
+  <text x="800" y="232" text-anchor="middle" font-size="24" font-weight="bold" fill="#ffffff">ESP32</text>
+  <text x="800" y="258" text-anchor="middle" font-size="16" fill="#e2e8f0">DevKitC V4</text>
+  <text x="800" y="280" text-anchor="middle" font-size="16" fill="#e2e8f0">WROOM-32D</text>
+  <text x="800" y="460" text-anchor="middle" font-size="16" fill="#e2e8f0">safety task</text>
+  <text x="800" y="482" text-anchor="middle" font-size="16" fill="#e2e8f0">100 Hz, core 1</text>
+  <text x="800" y="520" text-anchor="middle" font-size="16" fill="#e2e8f0">network task</text>
+  <text x="800" y="542" text-anchor="middle" font-size="16" fill="#e2e8f0">Wi-Fi, core 0</text>
+  <!-- power pins -->
+  <rect x="690" y="600" width="90" height="36" rx="6" fill="#2b6cb0"/>
+  <text x="735" y="625" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffffff">3V3</text>
+  <rect x="820" y="600" width="90" height="36" rx="6" fill="#c05621"/>
+  <text x="865" y="625" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffffff">5V</text>
+  <!-- power rails into the two domains -->
+  <line x1="690" y1="618" x2="640" y2="618" stroke="#2b6cb0" stroke-width="5"/>
+  <line x1="910" y1="618" x2="960" y2="618" stroke="#c05621" stroke-width="5"/>
+  <text x="625" y="612" text-anchor="end" font-size="17" font-weight="bold" fill="#2b6cb0">3V3 rail</text>
+  <text x="1040" y="612" text-anchor="middle" font-size="17" font-weight="bold" fill="#c05621">5V rail</text>
+  <text x="980" y="642" font-size="15" fill="#4a5568">relay coils, buzzer, line LEDs</text>
+  <text x="800" y="790" text-anchor="middle" font-size="17" fill="#1a202c">USB (MacBook)</text>
+  <line x1="800" y1="750" x2="800" y2="770" stroke="#1a202c" stroke-width="3"/>
+
+  <!-- ===== 3.3 V side blocks ===== -->
+  <!-- MPU6050 -->
+  <rect x="40" y="190" width="400" height="120" rx="10" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.5"/>
+  <text x="58" y="222" font-size="22" font-weight="bold" fill="#1a202c">MPU6050 accelerometer</text>
+  <text x="58" y="250" font-size="17" fill="#2d3748">I2C 0x68 on Wire (bus 0)</text>
+  <text x="58" y="276" font-size="17" fill="#2d3748">VCC 3V3, Z axis up, taped down</text>
+  <text x="58" y="300" font-size="15" fill="#4a5568">detection signal: sqrt(ax² + ay²)</text>
+  <line x1="440" y1="250" x2="680" y2="250" stroke="#1a202c" stroke-width="3" marker-end="url(#dot)"/>
+  <text x="560" y="240" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a202c">SDA 21 · SCL 22</text>
+
+  <!-- OLED -->
+  <rect x="40" y="340" width="400" height="110" rx="10" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.5"/>
+  <text x="58" y="372" font-size="22" font-weight="bold" fill="#1a202c">SSD1306 OLED 0.96"</text>
+  <text x="58" y="400" font-size="17" fill="#2d3748">I2C 0x3C on Wire1 (bus 1)</text>
+  <text x="58" y="426" font-size="17" fill="#2d3748">VCC 3V3, own bus: never delays the sensor</text>
+  <line x1="440" y1="395" x2="680" y2="395" stroke="#1a202c" stroke-width="3" marker-end="url(#dot)"/>
+  <text x="560" y="385" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a202c">SDA 33 · SCL 25</text>
+
+  <!-- Status LEDs -->
+  <rect x="40" y="480" width="400" height="110" rx="10" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.5"/>
+  <text x="58" y="512" font-size="22" font-weight="bold" fill="#1a202c">Status LEDs</text>
+  <circle cx="68" cy="542" r="9" fill="#38a169"/><text x="84" y="548" font-size="17" fill="#2d3748">green normal</text>
+  <circle cx="218" cy="542" r="9" fill="#d69e2e"/><text x="234" y="548" font-size="17" fill="#2d3748">yellow warning</text>
+  <circle cx="68" cy="572" r="9" fill="#e53e3e"/><text x="84" y="578" font-size="17" fill="#2d3748">red alarm</text>
+  <text x="218" y="578" font-size="15" fill="#4a5568">each 220 Ω to GND</text>
+  <line x1="440" y1="535" x2="680" y2="535" stroke="#1a202c" stroke-width="3" marker-end="url(#dot)"/>
+  <text x="560" y="525" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a202c">GPIO 16 · 17 · 18</text>
+
+  <!-- Reset button -->
+  <rect x="40" y="620" width="400" height="90" rx="10" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.5"/>
+  <text x="58" y="652" font-size="22" font-weight="bold" fill="#1a202c">Reset button</text>
+  <text x="58" y="680" font-size="17" fill="#2d3748">to GND, internal pull-up (no resistor)</text>
+  <line x1="440" y1="665" x2="680" y2="665" stroke="#1a202c" stroke-width="3" marker-end="url(#dot)"/>
+  <text x="560" y="655" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a202c">GPIO 32</text>
+
+  <!-- ===== 5 V side blocks ===== -->
+  <!-- Buzzer -->
+  <rect x="1160" y="190" width="400" height="150" rx="10" fill="#ffffff" stroke="#c05621" stroke-width="2.5"/>
+  <text x="1178" y="222" font-size="22" font-weight="bold" fill="#1a202c">Buzzer 5 V (active)</text>
+  <text x="1178" y="250" font-size="17" fill="#2d3748">switched by 2N2222A (low side)</text>
+  <text x="1178" y="276" font-size="17" fill="#2d3748">GPIO 19 → 1 kΩ → base</text>
+  <text x="1178" y="302" font-size="17" fill="#2d3748">5V → buzzer → collector</text>
+  <text x="1178" y="328" font-size="17" fill="#2d3748">emitter → GND</text>
+  <line x1="920" y1="265" x2="1160" y2="265" stroke="#1a202c" stroke-width="3" marker-end="url(#dot)"/>
+  <text x="1040" y="255" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a202c">GPIO 19</text>
+
+  <!-- Line LEDs -->
+  <rect x="1160" y="400" width="400" height="190" rx="10" fill="#ffffff" stroke="#c05621" stroke-width="2.5"/>
+  <text x="1178" y="432" font-size="22" font-weight="bold" fill="#1a202c">Line LEDs (blue)</text>
+  <circle cx="1188" cy="462" r="9" fill="#3182ce"/><text x="1204" y="468" font-size="17" fill="#2d3748">ELECTRICITY on relay K1</text>
+  <circle cx="1188" cy="492" r="9" fill="#3182ce"/><text x="1204" y="498" font-size="17" fill="#2d3748">WATER VALVE on relay K2</text>
+  <text x="1178" y="528" font-size="17" fill="#2d3748">5V → COM, NO → 220 Ω → LED → GND</text>
+  <text x="1178" y="556" font-size="17" font-weight="bold" fill="#c05621">relay released = LED off = line cut</text>
+  <text x="1178" y="578" font-size="15" fill="#4a5568">(fail-safe: power loss also cuts the lines)</text>
+
+  <!-- ===== Relay board, straddling both domains ===== -->
+  <rect x="300" y="830" width="1000" height="130" rx="12" fill="#ffffff" stroke="#1a202c" stroke-width="3"/>
+  <text x="800" y="862" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a202c">HW-383 relay board, 2 channels</text>
+  <!-- input side -->
+  <rect x="316" y="878" width="300" height="70" rx="8" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="330" y="904" font-size="17" font-weight="bold" fill="#2b6cb0">Input side: VCC = 3V3</text>
+  <text x="330" y="930" font-size="15" fill="#2d3748">PC817 optocouplers, active-LOW</text>
+  <!-- jumper removed -->
+  <text x="800" y="904" text-anchor="middle" font-size="17" font-weight="bold" fill="#e53e3e">RY-VCC ↔ VCC jumper REMOVED</text>
+  <text x="800" y="930" text-anchor="middle" font-size="15" fill="#2d3748">so the two sides have separate supplies</text>
+  <!-- coil side -->
+  <rect x="984" y="878" width="300" height="70" rx="8" fill="#fdf0e6" stroke="#c05621" stroke-width="2"/>
+  <text x="998" y="904" font-size="17" font-weight="bold" fill="#c05621">Coil side: RY-VCC = 5V</text>
+  <text x="998" y="930" font-size="15" fill="#2d3748">K1, K2: JQC3F-05VDC-C</text>
+
+  <!-- IN1 / IN2 from ESP32 to the relay input side -->
+  <polyline points="680,700 560,700 560,878" fill="none" stroke="#1a202c" stroke-width="3" marker-end="url(#dot)"/>
+  <text x="545" y="770" text-anchor="end" font-size="17" font-weight="bold" fill="#1a202c">IN1 ← GPIO 26</text>
+  <text x="545" y="794" text-anchor="end" font-size="17" font-weight="bold" fill="#1a202c">IN2 ← GPIO 27</text>
+
+  <!-- relay contacts to line LEDs -->
+  <polyline points="1134,878 1134,700 1360,700 1360,590" fill="none" stroke="#1a202c" stroke-width="3" marker-end="url(#dot)"/>
+  <text x="1150" y="730" font-size="17" font-weight="bold" fill="#1a202c">K1 / K2 contacts</text>
+  <text x="1150" y="754" font-size="17" font-weight="bold" fill="#1a202c">(COM–NO)</text>
+</svg>
