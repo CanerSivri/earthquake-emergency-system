@@ -12,6 +12,13 @@ Rule 2 "device_offline" / "device_online"
     topic, or when no telemetry came for RULE_OFFLINE_AFTER_S seconds (30 s).
     Fires once when it goes offline, and once when it comes back.
 
+Rule 3 "sensor_lost" / "sensor_back"
+    The latest telemetry reports sensor_ok = false: the device runs, but the
+    MPU6050 does not answer (loose wire), so it cannot detect anything.
+    Fires once per lost period, and once when the sensor is back. If the
+    sensor flickers (lost, back, lost ...), a new "lost" message is sent at
+    most once per RULE_SENSOR_COOLDOWN_S (60 s).
+
 check_rules() only decides; actions.py carries out what it returns.
 """
 
@@ -36,6 +43,9 @@ def check_rules(store: Storage, cfg: Config, now: float) -> list[Finding]:
     if finding:
         findings.append(finding)
     finding = _device_offline(store, cfg, now)
+    if finding:
+        findings.append(finding)
+    finding = _sensor_lost(store, cfg, now)
     if finding:
         findings.append(finding)
     return findings
@@ -77,4 +87,27 @@ def _device_offline(store: Storage, cfg: Config, now: float) -> Finding | None:
         return Finding("device_offline", f"Device OFFLINE: {reason}.", send_command=False)
     if not offline and reported:
         return Finding("device_online", "Device is back ONLINE.", send_command=False)
+    return None
+
+
+def _sensor_lost(store: Storage, cfg: Config, now: float) -> Finding | None:
+    sensor_ok = store.last_sensor_ok(cfg.topic_telemetry)
+    if sensor_ok is None:
+        return None  # no telemetry yet
+
+    # Have we already reported the current "lost" period?
+    last_lost = store.last_action_time("sensor_lost")
+    last_back = store.last_action_time("sensor_back")
+    reported = last_lost is not None and (last_back is None or last_back < last_lost)
+
+    if not sensor_ok and not reported:
+        if last_lost is not None and now - last_lost < cfg.sensor_cooldown_s:
+            return None  # flickering sensor: wait for the cooldown
+        return Finding("sensor_lost",
+                       "Sensor lost: the device reports that the MPU6050 does not "
+                       "answer. Earthquake detection is not possible until it is back.",
+                       send_command=False)
+    if sensor_ok and reported:
+        return Finding("sensor_back", "Sensor back: the MPU6050 answers again.",
+                       send_command=False)
     return None

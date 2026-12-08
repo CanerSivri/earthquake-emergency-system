@@ -14,7 +14,13 @@ namespace telegram {
 
 namespace {
 constexpr const char* API_BASE = "https://api.telegram.org/bot" TELEGRAM_BOT_TOKEN;
-constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
+// Short timeouts: while a request runs, the network task cannot service MQTT.
+// Worst case for one request: 4 s TCP connect + 5 s TLS handshake + 5 s
+// response = 14 s, well below the MQTT keep-alive limit (1.5 x 15 s = 22.5 s)
+// and the app's 30 s offline timeout.
+constexpr uint32_t CONNECT_TIMEOUT_MS = 4000;
+constexpr uint32_t HTTP_TIMEOUT_MS = 5000;
+constexpr uint32_t TLS_HANDSHAKE_TIMEOUT_S = 5;
 
 WiFiClientSecure tlsClient;
 bool tlsReady = false;
@@ -23,7 +29,7 @@ int64_t nextUpdateId = 0;  // Telegram "offset": first update we have not seen
 void prepareTls() {
   if (!tlsReady) {
     tlsClient.setCACert(TELEGRAM_ROOT_CA);
-    tlsClient.setHandshakeTimeout(10);  // seconds; the default is 120 s
+    tlsClient.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_S);  // default 120 s
     tlsReady = true;
   }
 }
@@ -40,6 +46,7 @@ bool send(const char* text) {
   serializeJson(body, payload);
 
   HTTPClient http;
+  http.setConnectTimeout(CONNECT_TIMEOUT_MS);
   http.setTimeout(HTTP_TIMEOUT_MS);
   if (!http.begin(tlsClient, String(API_BASE) + "/sendMessage")) {
     return false;
@@ -62,6 +69,7 @@ bool poll() {
   String url = String(API_BASE) + "/getUpdates?timeout=0&limit=5&offset=" +
                String(static_cast<long long>(nextUpdateId));
   HTTPClient http;
+  http.setConnectTimeout(CONNECT_TIMEOUT_MS);
   http.setTimeout(HTTP_TIMEOUT_MS);
   if (!http.begin(tlsClient, url)) {
     return false;

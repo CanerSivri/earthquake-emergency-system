@@ -43,6 +43,8 @@ class Config:
     cooldown_s: int
     # Rule 2: device offline (no telemetry for offline_after_s seconds)
     offline_after_s: int
+    # Rule 3: sensor lost; at most one "lost" message per sensor_cooldown_s
+    sensor_cooldown_s: int = 60
 
     # Topic names, identical to src/config.h on the device
     @property
@@ -93,4 +95,5 @@ def load_config() -> Config:
         window_s=int(os.getenv("RULE_WINDOW_S", "60")),
         cooldown_s=int(os.getenv("RULE_COOLDOWN_S", "300")),
         offline_after_s=int(os.getenv("RULE_OFFLINE_AFTER_S", "30")),
+        sensor_cooldown_s=int(os.getenv("RULE_SENSOR_COOLDOWN_S", "60")),
     )

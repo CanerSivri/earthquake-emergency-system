@@ -35,6 +35,11 @@ class RuleTests(unittest.TestCase):
         payload = json.dumps({"state": "NORMAL", "ratio": 1.0, "ratio_max": ratio_max})
         self.store.store_message(f"{PREFIX}/telemetry", payload, at)
 
+    def telemetry_sensor(self, at: float, sensor_ok: bool) -> None:
+        payload = json.dumps({"state": "NORMAL", "ratio": 1.0, "ratio_max": 1.0,
+                              "sensor_ok": sensor_ok})
+        self.store.store_message(f"{PREFIX}/telemetry", payload, at)
+
     def rules_at(self, now: float) -> list[str]:
         """Run the rules and log each finding as an action (like app.py)."""
         names = []
@@ -80,6 +85,36 @@ class RuleTests(unittest.TestCase):
         self.telemetry(T0, 1.0)
         self.store.store_message(f"{PREFIX}/status", "offline", T0 + 1)
         self.assertEqual(self.rules_at(T0 + 2), ["device_offline"])
+
+    def test_sensor_lost_fires_once_then_back(self):
+        self.telemetry_sensor(T0, True)
+        self.assertEqual(self.rules_at(T0), [])
+        # Sensor lost: one message, not repeated every second
+        for i in range(1, 11):
+            self.telemetry_sensor(T0 + i, False)
+            expected = ["sensor_lost"] if i == 1 else []
+            self.assertEqual(self.rules_at(T0 + i), expected)
+        # Sensor back: one message
+        self.telemetry_sensor(T0 + 11, True)
+        self.assertEqual(self.rules_at(T0 + 11), ["sensor_back"])
+        self.telemetry_sensor(T0 + 12, True)
+        self.assertEqual(self.rules_at(T0 + 12), [])
+
+    def test_flickering_sensor_respects_cooldown(self):
+        self.telemetry_sensor(T0, False)
+        self.assertEqual(self.rules_at(T0), ["sensor_lost"])
+        self.telemetry_sensor(T0 + 5, True)
+        self.assertEqual(self.rules_at(T0 + 5), ["sensor_back"])
+        # Lost again 10 s after the first message: inside the 60 s cooldown
+        self.telemetry_sensor(T0 + 10, False)
+        self.assertEqual(self.rules_at(T0 + 10), [])
+        # Still lost after the cooldown: now it is reported
+        self.telemetry_sensor(T0 + 61, False)
+        self.assertEqual(self.rules_at(T0 + 61), ["sensor_lost"])
+
+    def test_telemetry_without_sensor_field_counts_as_ok(self):
+        self.telemetry(T0, 1.0)  # old payload format, no sensor_ok
+        self.assertEqual(self.rules_at(T0), [])
 
     def test_no_device_ever_seen_fires_nothing(self):
         self.assertEqual(self.rules_at(T0), [])

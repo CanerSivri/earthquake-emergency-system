@@ -35,7 +35,7 @@ struct DetectorConfig {
   float staSeconds = 0.5f;        // short-term average window
   float ltaSeconds = 10.0f;       // long-term average window (also warm-up time)
   float triggerRatio = 3.0f;      // STA/LTA level that counts as "shaking"
-  float minAmplitudeG = 0.03f;    // absolute amplitude threshold (g)
+  float minAmplitudeG = 0.05f;    // absolute amplitude threshold (g)
   float shakeWindowSeconds = 1.0f;  // window of the shake fraction
   float minShakeFraction = 0.5f;  // share of samples that must be above threshold
   float sustainSeconds = 2.0f;    // how long all conditions must hold

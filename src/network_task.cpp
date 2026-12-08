@@ -3,7 +3,10 @@
 // One loop iteration (every 20 ms):
 //   1. keep Wi-Fi connected; start NTP when it comes up
 //   2. keep MQTT connected; publish queued events and 1 Hz telemetry
-//   3. send queued Telegram notifications; poll for /status
+//   3. send ONE queued Telegram notification, or else poll for /status
+// At most one Telegram HTTPS request per iteration: between two requests the
+// loop always comes back to MQTT (keep-alive and telemetry), so a burst of
+// alarm messages on a slow network cannot make the device look offline.
 // Offline behaviour: telemetry is skipped (it is only "the latest value"),
 // events stay in their queues and are delivered once the connection is back.
 
@@ -58,14 +61,15 @@ void publishTelemetry() {
   mqtt_link::publish(TOPIC_TELEMETRY, json);
 }
 
-// Send at most one queued Telegram message per call (each takes ~1-3 s)
-void flushTelegramEvent(uint32_t nowMs) {
+// Send at most one queued Telegram message per call (each takes ~1-3 s,
+// at most ~14 s). Returns true if an HTTPS request was made.
+bool flushTelegramEvent(uint32_t nowMs) {
   if (telegramFailed && nowMs - lastTelegramFailMs < TELEGRAM_RETRY_MS) {
-    return;  // wait a bit after a failure instead of retrying immediately
+    return false;  // wait a bit after a failure instead of retrying immediately
   }
   Event e;
   if (xQueuePeek(shared::telegramQueue(), &e, 0) != pdTRUE) {
-    return;
+    return false;
   }
   char text[320];
   messages::eventText(e, text, sizeof(text));
@@ -76,6 +80,7 @@ void flushTelegramEvent(uint32_t nowMs) {
     telegramFailed = true;
     lastTelegramFailMs = nowMs;
   }
+  return true;
 }
 
 void networkTask(void*) {
@@ -114,10 +119,16 @@ void networkTask(void*) {
         shared::takeStats();  // discard
       }
 
+      bool telegramBusy = false;
       if (eventsAllowed) {
-        flushTelegramEvent(nowMs);
+        telegramBusy = flushTelegramEvent(nowMs);
       }
-      if (nowMs - lastPollMs >= TELEGRAM_POLL_MS) {
+      // Poll only in an iteration without a send, and only when no
+      // notification is waiting (sending them has priority)
+      const bool messagesWaiting =
+          uxQueueMessagesWaiting(shared::telegramQueue()) > 0;
+      if (!telegramBusy && !messagesWaiting &&
+          nowMs - lastPollMs >= TELEGRAM_POLL_MS) {
         lastPollMs = nowMs;
         telegram::poll();
       }

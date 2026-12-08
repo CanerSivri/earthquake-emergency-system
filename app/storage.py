@@ -100,6 +100,19 @@ class Storage:
         row = self.db.execute("SELECT MAX(received_at) FROM telemetry").fetchone()
         return row[0]
 
+    def last_sensor_ok(self, topic: str) -> bool | None:
+        """sensor_ok of the latest telemetry message (None: no telemetry yet).
+        Read from the stored JSON payload, so the telemetry table needs no
+        extra column. A payload without the field counts as "sensor OK"."""
+        row = self.db.execute(
+            "SELECT json_extract(payload, '$.sensor_ok') AS ok FROM messages "
+            "WHERE topic = ? ORDER BY id DESC LIMIT 1",
+            (topic,),
+        ).fetchone()
+        if row is None:
+            return None
+        return row["ok"] is None or bool(row["ok"])
+
     def last_status(self, topic: str) -> tuple[str, float] | None:
         """Latest payload and time on the status topic ("online"/"offline")."""
         row = self.db.execute(

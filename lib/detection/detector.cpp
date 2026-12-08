@@ -36,9 +36,12 @@ QuakeState QuakeDetector::update(float h) {
   }
   sta_ += (h - sta_) / staSamples_;
 
-  // Freeze the LTA while the ratio is high, so the earthquake itself does not
-  // raise the "background" level and hide its own trigger
-  if (ratio_ < config_.triggerRatio) {
+  // Freeze the LTA only while all trigger conditions hold (Warning; Alarm is
+  // latched anyway), so the earthquake itself does not raise the "background"
+  // level and hide its own trigger. In Normal the LTA always follows: a small
+  // lasting change of the resting level (too weak to pass the amplitude
+  // floor) is absorbed instead of locking the ratio high forever.
+  if (state_ == QuakeState::Normal) {
     lta_ += (h - lta_) / ltaSamples_;
   }
 

@@ -225,6 +225,20 @@ void test_short_shake_does_not_trigger() {
   TEST_ASSERT_FALSE_MESSAGE(r.alarm, "short shake must not trigger");
 }
 
+// Seen on the real board (2026-12-08): a short bump (the module was touched)
+// pushed the ratio above 3, and afterwards the resting level stayed a little
+// higher than before (module settled at a slightly different tilt), already
+// above 3 x the old LTA. The ratio must come back below the trigger level
+// once the LTA has absorbed the new level; it must not stay locked high.
+void test_small_lasting_offset_does_not_lock_ratio() {
+  QuakeDetector detector;
+  for (int i = 0; i < 15 * 100; i++) detector.update(0.0028f);  // rest, 15 s
+  for (int i = 0; i < 1 * 100; i++) detector.update(0.15f);      // bump, 1 s
+  for (int i = 0; i < 60 * 100; i++) detector.update(0.0105f);   // new level, 60 s
+  TEST_ASSERT_EQUAL(QuakeState::Normal, detector.state());
+  TEST_ASSERT_LESS_THAN_FLOAT(1.5f, detector.ratio());
+}
+
 void test_vertical_only_shaking_does_not_trigger() {
   // Strong up-and-down vibration only: Z is not the trigger signal
   const Event vertical = [](float t) {
@@ -245,5 +259,6 @@ int main(int, char**) {
   RUN_TEST(test_footsteps_do_not_trigger);
   RUN_TEST(test_short_shake_does_not_trigger);
   RUN_TEST(test_vertical_only_shaking_does_not_trigger);
+  RUN_TEST(test_small_lasting_offset_does_not_lock_ratio);
   return UNITY_END();
 }
