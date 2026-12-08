@@ -17,7 +17,28 @@ MPU6050 -> ESP32 (detection + cutoff) -> MQTT over TLS (EMQX Cloud Serverless) -
 
 ## Hardware
 
-_TODO: parts list, wiring diagram and pin table (see `include/pins.h`)._
+### Bill of materials
+
+| Part | Qty | Role in the project | Notes |
+|------|-----|---------------------|-------|
+| ESP32-DevKitC V4 (ESP32-WROOM-32D, CP2102 USB-UART, micro-USB, 38 pins) | 1 | Main controller, Wi-Fi, FreeRTOS tasks | |
+| MPU6050 accelerometer/gyroscope module (HW-123 / GY-521), I2C 0x68 | 1 | Lateral acceleration for STA/LTA detection | Header soldered by hand, powered from 3.3 V |
+| 0.96" SSD1306 OLED, I2C 0x3C, 128x64, pins VCC-GND-SCL-SDA | 1 | Local status display | On its own I2C bus (`Wire1`) |
+| HW-383 2-channel 5 V relay module (JQC3F-05VDC-C relays, PC817 optocouplers, active-LOW) | 1 | Simulated electricity and water cutoff | RY-VCC/VCC jumper removed: inputs on 3.3 V, coils on 5 V |
+| 12 mm 5 V active buzzer | 1 | Audible alarm | |
+| 2N2222A NPN transistor, TO-92 | 1 | Buzzer driver (low-side switch) | |
+| 5 mm LEDs: green, yellow, red (status) + 2 blue (electricity / water line) | 5 | Status and line indicators | Blue line LEDs fed from 5 V through the relay COM-NO contact (fail-safe: relay released = LED off = line cut) |
+| 220 Ω resistors, 1/4 W | 5 | LED current limiting | |
+| 1 kΩ resistor, 1/4 W | 1 | Transistor base resistor | |
+| 12x12 mm tactile push button | 1 | Manual reset | Internal pull-up, no resistor |
+| 830-point breadboards | 2 | Prototyping | One inner rail strip removed so the ESP32 fits across both |
+| Jumper wires, male-male and female-male | ~40 | Connections | |
+| USB Type-C to Micro-USB data cable | 1 | Power and programming from the MacBook | |
+
+The whole circuit runs on 5 V from USB only: no external adapter and no real
+solenoid valve (the water cutoff is simulated with a relay-driven LED). The
+worst-case current is about 450 mA. The exact wiring, hole by hole, is in
+[`docs/wiring.md`](docs/wiring.md); the pin numbers are in `include/pins.h`.
 
 ## Repository layout
 
@@ -83,4 +104,4 @@ _TODO: calibration, STA/LTA and the sustained-trigger rule._
 
 ## Demo
 
-_TODO: demo steps and backup video link._
+_TODO: live demo steps._
