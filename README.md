@@ -77,7 +77,8 @@ Other scripts (run from `app/`):
 | `.venv/bin/python -m unittest test_rules -v` | Offline tests of the rules |
 
 **Rules** (checked every second on the stored data, see `app/rules.py`):
-1. *Repeated shaking*: STA/LTA ≥ 2.5 in at least 3 telemetry messages within 60 s →
+1. *Repeated shaking*: STA/LTA ≥ 2.5 **and** STA ≥ 0.02 g in at least 3 telemetry
+   messages within 60 s →
    Telegram alert + `{"cmd": "server_warning"}` on `<prefix>/cmd` (the device shows
    "SERVER WARNING"). At most once per 5 minutes.
 2. *Device offline*: Last Will `offline` received or no telemetry for 30 s →
@@ -183,4 +184,57 @@ successful calibration it restores the lines and sends a `reset` event.
 
 ## Demo
 
-_TODO: live demo steps._
+Live demo, in this order. Before class: phone hotspot on (2.4 GHz, visible),
+MPU6050 taped down, Telegram open on the phone.
+
+1. **Start the application** on the Mac (before the device, so the app does not
+   report the device offline first):
+   ```bash
+   cd app && .venv/bin/python app.py
+   ```
+   Wait for `MQTT connected (TLS), subscribing to our topics`.
+2. **Power the device** (USB). Do not touch the table.
+3. **Wait ~15 s**: calibration (2 s, OLED "Keep still...", yellow LED blinking),
+   then warm-up (10 s, "Warming up..."). Telegram gets the startup message.
+4. **Show NORMAL**: OLED status bar `NORMAL`, `WiFi`, `MQTT`, "Power+Water: ON",
+   "Monitoring"; green LED on, both blue line LEDs on. The app prints one
+   telemetry line per second.
+5. **Single hard knock** on the table (door-slam style): the OLED values jump,
+   nothing triggers. Explain: short hit, STA stays below 0.05 g and the
+   conditions must hold for 2 s.
+6. **Sustained shake, 5 s**: hold both breadboards and slide them side to side
+   (1-2 cm, ~3 times per second). After ~1 s WARNING, after ~3 s ALARM:
+   - red LED on, buzzer beeping, both blue line LEDs **off**, OLED
+     "Power+Water: CUT" and the peak value
+   - Telegram: "EARTHQUAKE DETECTED!", then "Electricity line cut off" and
+     "Water line cut off"
+   - the app prints `>>> ALARM` and two `>>> LINE_CUT` lines, then the server
+     rule: "[Server] Repeated shaking ..." in Telegram; its `server_warning`
+     command turns the device's yellow LED on for 30 s (the OLED keeps showing
+     the alarm)
+
+   Stop shaking: the alarm stays (latched), the lines stay cut.
+7. **Press reset** and keep still: recalibration (2 s), then the blue LEDs come
+   back on, green LED on, Telegram reset message, app prints `>>> RESET`.
+8. **Show the stored data**:
+   ```bash
+   cd app && .venv/bin/python show_db.py
+   ```
+   Row counts, the last telemetry rows, the events and the server actions.
+
+### If something goes wrong
+
+- **Wi-Fi / hotspot**: the OLED shows `----` instead of `WiFi` and the yellow
+  LED is on. The ESP32 only sees 2.4 GHz networks; keep the hotspot screen
+  open (some phones hide it otherwise). The device retries every 10 s.
+  Detection and cutoff keep working offline; Telegram messages and events are
+  sent once the connection is back.
+- **EMQX broker unreachable**: the OLED shows `----` instead of `MQTT`, and the
+  app stops receiving telemetry (after 30 s it reports the device offline if it
+  is still connected itself). Check that the deployment is running and within
+  its free quota in the EMQX console. The device still detects, cuts the lines
+  and sends Telegram messages, which do not go through MQTT.
+- **Sensor lost**: the OLED shows "SENSOR ERROR", the yellow LED is on, and the
+  app sends "[Server] Sensor lost". Usually a loose wire. Unplug USB, re-seat the
+  MPU6050 and its four wires (`docs/wiring.md`, section 8), plug in again and
+  keep still for 15 s.
